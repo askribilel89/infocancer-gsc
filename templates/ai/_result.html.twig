@@ -1,0 +1,176 @@
+{# Affichage d’une analyse IA (resultat + historique).
+   Variables : selectedAi, aiHistory, filters, history_route, ai_scope_label #}
+{% include 'ai/_progress.html.twig' %}
+<div data-ai-previous>
+{% if selectedAi %}
+    {% if pageProgress.completed is not empty %}
+        <section class="ai-result" data-saved-pages>
+            <h3>{{ pageProgress.completed|length }} / {{ pageProgress.total }} URL traitées</h3>
+            {% if selectedAi.inProgress %}
+                <p>{{ pageProgress.analyzed }} / {{ pageProgress.total }} URL analysées par Gemini.</p>
+                {% if selectedAi.errorMessage %}<p class="flash flash-error">{{ selectedAi.errorMessage }}</p>{% endif %}
+            {% endif %}
+            <ol class="ai-url-list">
+                {% for page in pageProgress.completed %}
+                    <li><span title="{{ page.url }}">{{ page.ok ? 'Lue' : 'Lecture impossible' }} — {{ page.url }}</span></li>
+                {% endfor %}
+            </ol>
+        </section>
+    {% endif %}
+    <article class="ai-result {{ selectedAi.ok ? '' : (selectedAi.inProgress ? 'ai-result-pending' : 'ai-result-error') }}">
+        <header class="ai-result-meta">
+            <span>
+                Généré le {{ selectedAi.createdAt|date('d/m/Y H:i') }}
+                · <span class="badge">{{ selectedAi.scopeLabel }}</span>
+                · modèle <code>{{ selectedAi.model }}</code>
+                · {{ selectedAi.days }} j
+            </span>
+            {% if selectedAi.inProgress %}
+                <span class="badge badge-pending">Sans résultat</span>
+            {% elseif not selectedAi.ok %}
+                <span class="badge badge-error">Erreur</span>
+            {% endif %}
+        </header>
+
+        {% if selectedAi.inProgress %}
+            <p>Cette analyse n’a pas encore de résultat. Si le traitement a été interrompu, vous pouvez
+            {% if app.session.has('ai_step_' ~ selectedAi.id) and selectedAi.promptPayload._pages is defined %}
+                <button type="button" class="btn-secondary" data-ai-resume="{{ selectedAi.id }}">Reprendre l’analyse</button>
+            {% else %}
+                lancer une nouvelle analyse.
+            {% endif %}
+            </p>
+        {% elseif selectedAi.ok %}
+            {% set structured = selectedAi.contentJson %}
+            {% set isRapport = structured.format|default('') == 'rapport' %}
+
+            {% if isRapport and selectedAi.contentText %}
+                <div class="ai-rapport">{{ selectedAi.contentText|ai_rapport_html }}</div>
+            {% else %}
+            {% if structured.synthese is defined and structured.synthese %}
+                <h3>Synthèse</h3>
+                <p>{{ structured.synthese }}</p>
+            {% endif %}
+
+            {% if structured.ecarts_cles is defined and structured.ecarts_cles %}
+                <h3>Écarts clés</h3>
+                <ul>
+                    {% for item in structured.ecarts_cles %}
+                        <li>{{ item }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+
+            {% if structured.audits_pages is defined and structured.audits_pages %}
+                <h3>Audits pages</h3>
+                <ol class="ai-page-audits">
+                    {% for audit in structured.audits_pages %}
+                        <li>
+                            {% if audit.url is defined and audit.url %}
+                                <strong><a href="{{ audit.url }}" target="_blank" rel="noopener">{{ audit.url }}</a></strong>
+                            {% else %}
+                                <strong>Page</strong>
+                            {% endif %}
+                            {% if audit.categorie is defined and audit.categorie %}
+                                <span class="muted"> — {{ audit.categorie }}</span>
+                            {% endif %}
+                            {% if audit.diagnostic is defined and audit.diagnostic %}
+                                <p>{{ audit.diagnostic }}</p>
+                            {% endif %}
+                            <ul>
+                                {% if audit.title_propose is defined and audit.title_propose %}
+                                    <li><strong>Title proposé :</strong> {{ audit.title_propose }}</li>
+                                {% endif %}
+                                {% if audit.h1_propose is defined and audit.h1_propose %}
+                                    <li><strong>H1 proposé :</strong> {{ audit.h1_propose }}</li>
+                                {% endif %}
+                                {% for item in audit.structure|default([]) %}
+                                    <li>{{ item }}</li>
+                                {% endfor %}
+                                {% for item in audit.faq_geo|default([]) %}
+                                    <li>{{ item }}</li>
+                                {% endfor %}
+                                {% for item in audit.changements|default([]) %}
+                                    <li>{{ item }}</li>
+                                {% endfor %}
+                            </ul>
+                        </li>
+                    {% endfor %}
+                </ol>
+            {% endif %}
+
+            {% if structured.priorites is defined and structured.priorites %}
+                <h3>Priorités</h3>
+                <ol class="ai-priorities">
+                    {% for prio in structured.priorites %}
+                        <li>
+                            <strong>{{ prio.titre|default('Priorité') }}</strong>
+                            {% if prio.pourquoi is defined %}<p>{{ prio.pourquoi }}</p>{% endif %}
+                            {% if prio.actions is defined and prio.actions %}
+                                <ul>
+                                    {% for action in prio.actions %}
+                                        <li>{{ action }}</li>
+                                    {% endfor %}
+                                </ul>
+                            {% endif %}
+                            {% if prio.urls is defined and prio.urls %}
+                                <ul class="ai-urls">
+                                    {% for url in prio.urls %}
+                                        <li><a href="{{ url }}" target="_blank" rel="noopener">{{ url }}</a></li>
+                                    {% endfor %}
+                                </ul>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ol>
+            {% endif %}
+
+            {% if structured.plan_action is defined and structured.plan_action %}
+                <h3>Plan d’action</h3>
+                <ol>
+                    {% for step in structured.plan_action %}
+                        <li>
+                            <strong>{{ step.action|default('') }}</strong>
+                            <span class="muted">
+                                — impact {{ step.impact|default('?') }},
+                                effort {{ step.effort|default('?') }}
+                            </span>
+                        </li>
+                    {% endfor %}
+                </ol>
+            {% elseif selectedAi.contentText %}
+                <div class="ai-rapport">{{ selectedAi.contentText|ai_rapport_html }}</div>
+            {% endif %}
+            {% endif %}
+        {% else %}
+            <p class="flash flash-error">{{ selectedAi.errorMessage }}</p>
+        {% endif %}
+    </article>
+{% endif %}
+
+{% if aiHistory %}
+    <div class="ai-history">
+        <h3>Historique — {{ ai_scope_label|default('analyses') }}</h3>
+        <p class="muted">Uniquement les analyses de ce périmètre (pas mélangées avec l’autre).</p>
+        <ul>
+            {% for item in aiHistory %}
+                <li>
+                    <a href="{{ path(history_route, filters|merge({ai: item.id})) }}"
+                       class="{{ selectedAi and selectedAi.id == item.id ? 'is-active' : '' }}">
+                        #{{ item.id }} — {{ item.createdAt|date('d/m/Y H:i') }}
+                        ({{ item.days }} j{% if item.model %}, {{ item.model }}{% endif %})
+                        {% if item.inProgress %}
+                            <span class="badge badge-pending">sans résultat</span>
+                        {% elseif not item.ok %}
+                            <span class="badge badge-error">erreur</span>
+                        {% endif %}
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+{% else %}
+    <p class="muted">Aucune analyse enregistrée pour ce périmètre. Cliquez « Générer l’analyse IA ».</p>
+{% endif %}
+</div>
+{% include 'ai/_steps.html.twig' %}

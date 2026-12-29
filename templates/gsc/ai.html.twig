@@ -1,0 +1,76 @@
+{% extends 'layouts/admin.html.twig' %}
+
+{% block title %}Analyse IA — InfoCancer GSC{% endblock %}
+{% block page_title %}Analyse IA (tout le site){% endblock %}
+
+{% block content %}
+<div class="notice">
+    Analyse IA pour <strong>tout le site</strong> uniquement
+    (historique séparé de l’<a href="{{ path('app_suivi_ai') }}">analyse des pages suivies</a>).
+    Les chiffres viennent du
+    <a href="{{ path('app_gsc_report', filters) }}">rapport PHP</a> ;
+    Gemini synthétise et propose un plan d’action.
+</div>
+
+<section class="panel ai-panel" id="analyse-ia">
+    <div class="panel-header">
+        <h2>Générer une analyse</h2>
+        {% if aiConfigured %}
+            <form method="post" action="{{ path('app_gsc_report_ai_generate') }}" class="inline-form" data-ai-start data-turbo="false">
+                <input type="hidden" name="_token" value="{{ csrf_token('ai_report_generate') }}">
+                <input type="hidden" name="days" value="{{ filters.days }}">
+                <input type="hidden" name="device" value="{{ filters.device }}">
+                <input type="hidden" name="url_prefix" value="{{ filters.url_prefix }}">
+                <input type="hidden" name="site_section" value="{{ filters.site_section }}">
+                <input type="hidden" name="page_template" value="{{ filters.page_template }}">
+                <button type="submit" class="btn-primary">Générer l’analyse IA</button>
+            </form>
+        {% endif %}
+    </div>
+
+    <form method="get" class="filters-form">
+        <label>
+            Nb jours
+            <select name="days">
+                {% for d in [7, 14, 28, 56, 90] %}
+                    <option value="{{ d }}" {{ filters.days == d ? 'selected' : '' }}>{{ d }} jours</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>
+            Device
+            <select name="device">
+                <option value="ALL" {{ filters.device == 'ALL' ? 'selected' : '' }}>Tous</option>
+                <option value="DESKTOP" {{ filters.device == 'DESKTOP' ? 'selected' : '' }}>Desktop</option>
+                <option value="MOBILE" {{ filters.device == 'MOBILE' ? 'selected' : '' }}>Mobile</option>
+                <option value="TABLET" {{ filters.device == 'TABLET' ? 'selected' : '' }}>Tablet</option>
+            </select>
+        </label>
+        <label class="grow">
+            Préfixe URL
+            <input type="text" name="url_prefix" value="{{ filters.url_prefix }}" placeholder="https://www.arcagy.org/infocancer/">
+        </label>
+        <button type="submit" class="btn-secondary">Appliquer</button>
+        <a class="btn-secondary" href="{{ path('app_gsc_report', filters) }}">Voir le rapport PHP</a>
+    </form>
+
+    {% if not aiConfigured %}
+        <p class="muted">
+            Configurez <code>GEMINI_API_KEY</code> dans <code>.env.local</code> pour activer l’agent IA.
+        </p>
+    {% else %}
+        <p class="muted">
+            Propriété : <code>{{ property.siteUrl }}</code>.
+            L’analyse utilise les indicateurs et le contenu des pages sélectionnées dans le rapport.
+        </p>
+    {% endif %}
+
+    {% include 'ai/_result.html.twig' with {
+        selectedAi: selectedAi,
+        aiHistory: aiHistory,
+        filters: filters,
+        history_route: 'app_gsc_ai',
+        ai_scope_label: ai_scope_label
+    } %}
+</section>
+{% endblock %}

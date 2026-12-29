@@ -1,0 +1,12 @@
+<article hidden data-ai-progress class="ai-result ai-result-pending"
+         data-step="{{ path('app_ai_step') }}" data-token="{{ csrf_token('ai_step') }}">
+    <h3 tabindex="-1">Analyse en cours</h3>
+    <div role="status" aria-live="polite">
+        <p data-count></p>
+    </div>
+    <p data-note>Gardez cette page ouverte jusqu’à l’affichage du rapport.</p>
+    <ol class="ai-url-list"></ol>
+    <p data-stage role="status"></p>
+    <span hidden data-retry><button type="button" class="btn-primary">Reprendre l’analyse</button></span>
+    <span hidden data-history><button type="button" class="btn-secondary">Voir l’historique</button></span>
+</article>

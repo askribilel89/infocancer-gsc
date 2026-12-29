@@ -1,0 +1,6 @@
+# Session-based CSRF for classic form login (admin app).
+# Stateless tokens remain available for progressive UX later if needed.
+framework:
+    form:
+        csrf_protection:
+            token_id: submit

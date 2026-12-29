@@ -1,0 +1,94 @@
+{% extends 'layouts/admin.html.twig' %}
+
+{% block title %}Rapport du groupe suivi — InfoCancer GSC{% endblock %}
+{% block page_title %}Rapport du groupe suivi{% endblock %}
+
+{% block content %}
+<div class="notice">
+    Rapport <strong>PHP</strong> sur les <strong>{{ group.itemCount }} pages suivies</strong>
+    — distinct du <a href="{{ path('app_gsc_report') }}">rapport de tout le site</a>.
+    Comparaison : <strong>{{ report.period.days }} jours</strong>
+    ({{ report.period.currentStart|date('d/m/Y') }} → {{ report.period.currentEnd|date('d/m/Y') }})
+    vs
+    ({{ report.period.previousStart|date('d/m/Y') }} → {{ report.period.previousEnd|date('d/m/Y') }}).
+    Fin ancrée sur J-3.
+    — <a href="{{ path('app_suivi_index') }}">gérer</a>
+    · <a href="{{ path('app_suivi_ai', filters) }}">analyse IA</a>.
+</div>
+
+{% if report.totalClicksPrevious == 0 and report.totalImpressionsPrevious == 0 %}
+    <div class="flash flash-error">
+        Aucune donnée sur la période précédente pour ces pages.
+        Synchronisez via <a href="{{ path('app_gsc_index') }}">Search Console</a>, puis rechargez.
+    </div>
+{% endif %}
+
+<section class="panel">
+    <p class="muted">Propriété : <code>{{ property.siteUrl }}</code> · {{ group.itemCount }} URL(s) dans le groupe</p>
+
+    <form method="get" class="filters-form">
+        <label>
+            Nb jours
+            <select name="days">
+                {% for d in [7, 14, 28, 56, 90] %}
+                    <option value="{{ d }}" {{ filters.days == d ? 'selected' : '' }}>{{ d }} jours</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>
+            Device
+            <select name="device">
+                <option value="ALL" {{ filters.device == 'ALL' ? 'selected' : '' }}>Tous</option>
+                <option value="DESKTOP" {{ filters.device == 'DESKTOP' ? 'selected' : '' }}>Desktop</option>
+                <option value="MOBILE" {{ filters.device == 'MOBILE' ? 'selected' : '' }}>Mobile</option>
+                <option value="TABLET" {{ filters.device == 'TABLET' ? 'selected' : '' }}>Tablet</option>
+            </select>
+        </label>
+        <button type="submit" class="btn-primary">Comparer</button>
+        <a class="btn-secondary" href="{{ path('app_suivi_report_csv', filters|merge({csv_section: 'all'})) }}">Export CSV</a>
+        <a class="btn-primary" href="{{ path('app_suivi_ai', filters) }}">Analyse IA</a>
+        <a class="btn-secondary" href="{{ path('app_suivi_index') }}">Pages du groupe</a>
+    </form>
+</section>
+
+<section class="kpi-grid">
+    <article class="kpi">
+        <span class="kpi-label">Clics</span>
+        <strong>{{ report.totalClicksCurrent|number_format(0, ',', ' ') }}</strong>
+        <span class="delta {{ report.deltaClicks() >= 0 ? 'delta-up' : 'delta-down' }}">
+            {{ report.deltaClicks() >= 0 ? '+' : '' }}{{ report.deltaClicks()|number_format(0, ',', ' ') }}
+            vs {{ report.totalClicksPrevious|number_format(0, ',', ' ') }}
+        </span>
+    </article>
+    <article class="kpi">
+        <span class="kpi-label">Impressions</span>
+        <strong>{{ report.totalImpressionsCurrent|number_format(0, ',', ' ') }}</strong>
+        <span class="delta {{ report.deltaImpressions() >= 0 ? 'delta-up' : 'delta-down' }}">
+            {{ report.deltaImpressions() >= 0 ? '+' : '' }}{{ report.deltaImpressions()|number_format(0, ',', ' ') }}
+            vs {{ report.totalImpressionsPrevious|number_format(0, ',', ' ') }}
+        </span>
+    </article>
+    <article class="kpi">
+        <span class="kpi-label">CTR moyen</span>
+        <strong>{{ (report.avgCtrCurrent * 100)|number_format(2, ',', ' ') }}&nbsp;%</strong>
+        <span class="delta {{ (report.avgCtrCurrent - report.avgCtrPrevious) >= 0 ? 'delta-up' : 'delta-down' }}">
+            {{ (report.avgCtrCurrent - report.avgCtrPrevious) >= 0 ? '+' : '' }}{{ ((report.avgCtrCurrent - report.avgCtrPrevious) * 100)|number_format(2, ',', ' ') }} pts
+        </span>
+    </article>
+    <article class="kpi">
+        <span class="kpi-label">Position moyenne</span>
+        <strong>{{ report.avgPositionCurrent|number_format(1, ',', ' ') }}</strong>
+        <span class="delta {{ (report.avgPositionCurrent - report.avgPositionPrevious) <= 0 ? 'delta-up' : 'delta-down' }}">
+            {{ (report.avgPositionCurrent - report.avgPositionPrevious)|number_format(1, ',', ' ') }}
+            (↓ = mieux)
+        </span>
+    </article>
+</section>
+
+{% include 'report/_sections_tabs.html.twig' with {
+    report: report,
+    filters: filters,
+    csv_route: 'app_suivi_report_csv',
+    action_mode: 'suivi'
+} %}
+{% endblock %}

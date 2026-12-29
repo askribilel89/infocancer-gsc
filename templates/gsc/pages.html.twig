@@ -1,0 +1,75 @@
+{% extends 'layouts/admin.html.twig' %}
+
+{% block title %}Pages GSC — InfoCancer GSC{% endblock %}
+{% block page_title %}Pages Search Console{% endblock %}
+
+{% block content %}
+<div class="notice">{{ dataLagNote }}</div>
+
+{% if not property %}
+    <section class="panel">
+        <p>Aucune propriété active. <a href="{{ path('app_gsc_index') }}">Configurer GSC</a></p>
+    </section>
+{% else %}
+    <section class="panel">
+        <p class="muted">Propriété : <code>{{ property.siteUrl }}</code></p>
+
+        <form method="get" class="filters-form">
+            <label>
+                Début
+                <input type="date" name="start" value="{{ filters.start }}">
+            </label>
+            <label>
+                Fin
+                <input type="date" name="end" value="{{ filters.end }}">
+            </label>
+            <label>
+                Device
+                <select name="device">
+                    <option value="ALL" {{ filters.device == 'ALL' ? 'selected' : '' }}>Tous</option>
+                    <option value="DESKTOP" {{ filters.device == 'DESKTOP' ? 'selected' : '' }}>Desktop</option>
+                    <option value="MOBILE" {{ filters.device == 'MOBILE' ? 'selected' : '' }}>Mobile</option>
+                    <option value="TABLET" {{ filters.device == 'TABLET' ? 'selected' : '' }}>Tablet</option>
+                </select>
+            </label>
+            <label class="grow">
+                Préfixe URL
+                <input type="text" name="url_prefix" value="{{ filters.url_prefix }}" placeholder="https://www.exemple.fr/chemin/">
+            </label>
+            <button type="submit" class="btn-primary">Filtrer</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>Top pages (agrégé)</h2>
+        {% if rows is empty %}
+            <p class="muted">Aucune donnée pour ces filtres. Lancez une synchronisation depuis la page GSC.</p>
+        {% else %}
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Page</th>
+                        <th class="num">Clics</th>
+                        <th class="num">Impressions</th>
+                        <th class="num">CTR</th>
+                        <th class="num">Position</th>
+                        <th class="num">Jours</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                        <tr>
+                            <td class="url-cell" title="{{ row.page }}"><a href="{{ row.page }}" target="_blank" rel="noopener">{{ row.page }}</a></td>
+                            <td class="num">{{ row.clicks|number_format(0, ',', ' ') }}</td>
+                            <td class="num">{{ row.impressions|number_format(0, ',', ' ') }}</td>
+                            <td class="num">{{ (row.ctr * 100)|number_format(2, ',', ' ') }}&nbsp;%</td>
+                            <td class="num">{{ row.position|number_format(1, ',', ' ') }}</td>
+                            <td class="num">{{ row.days }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    </section>
+{% endif %}
+{% endblock %}

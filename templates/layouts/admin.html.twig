@@ -1,0 +1,58 @@
+{% extends 'base.html.twig' %}
+
+{% block body_class %}layout-admin{% endblock %}
+
+{% block body %}
+<div class="admin-shell">
+    <aside class="admin-sidebar">
+        <div class="brand">
+            <span class="brand-mark">IC</span>
+            <div>
+                <strong>InfoCancer GSC</strong>
+                <small>Reporting SEO</small>
+            </div>
+        </div>
+        <nav class="admin-nav">
+            <div class="nav-section">
+                <span class="nav-section-label">Configuration</span>
+                <a href="{{ path('app_dashboard') }}" class="{{ app.request.attributes.get('_route') == 'app_dashboard' ? 'is-active' : '' }}">Tableau de bord</a>
+                <a href="{{ path('app_gsc_index') }}" class="{{ app.request.attributes.get('_route') in ['app_gsc_index', 'app_gsc_oauth_connect', 'app_gsc_oauth_callback'] ? 'is-active' : '' }}">Search Console</a>
+                <a href="{{ path('app_ai_prompt') }}" class="{{ app.request.attributes.get('_route') == 'app_ai_prompt' ? 'is-active' : '' }}">Prompt IA</a>
+            </div>
+
+            <div class="nav-section">
+                <span class="nav-section-label">Tout le site</span>
+                <a href="{{ path('app_gsc_pages') }}" class="{{ app.request.attributes.get('_route') == 'app_gsc_pages' ? 'is-active' : '' }}">Pages</a>
+                <a href="{{ path('app_gsc_report') }}" class="{{ app.request.attributes.get('_route') in ['app_gsc_report', 'app_gsc_report_csv'] ? 'is-active' : '' }}">Rapport</a>
+                <a href="{{ path('app_gsc_ai') }}" class="{{ app.request.attributes.get('_route') in ['app_gsc_ai', 'app_gsc_report_ai_generate'] ? 'is-active' : '' }}">Analyse IA</a>
+            </div>
+
+            <div class="nav-section">
+                <span class="nav-section-label">Pages suivies</span>
+                <a href="{{ path('app_suivi_index') }}" class="{{ app.request.attributes.get('_route') == 'app_suivi_index' ? 'is-active' : '' }}">Gérer le groupe</a>
+                <a href="{{ path('app_suivi_report') }}" class="{{ app.request.attributes.get('_route') in ['app_suivi_report', 'app_suivi_report_csv'] ? 'is-active' : '' }}">Rapport</a>
+                <a href="{{ path('app_suivi_ai') }}" class="{{ app.request.attributes.get('_route') in ['app_suivi_ai', 'app_suivi_ai_generate'] ? 'is-active' : '' }}">Analyse IA</a>
+            </div>
+        </nav>
+        <div class="admin-sidebar-footer">
+            {% if app.user %}
+                <span class="user-email">{{ app.user.userIdentifier }}</span>
+                <a class="btn-link" href="{{ path('app_logout') }}">Déconnexion</a>
+            {% endif %}
+        </div>
+    </aside>
+    <div class="admin-main">
+        <header class="admin-topbar">
+            <h1>{% block page_title %}Tableau de bord{% endblock %}</h1>
+        </header>
+        <main class="admin-content">
+            {% for label, messages in app.flashes %}
+                {% for message in messages %}
+                    <div class="flash flash-{{ label }}">{{ message }}</div>
+                {% endfor %}
+            {% endfor %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+{% endblock %}

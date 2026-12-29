@@ -1,0 +1,153 @@
+{% extends 'layouts/admin.html.twig' %}
+
+{% block title %}Google Search Console — InfoCancer GSC{% endblock %}
+{% block page_title %}Google Search Console{% endblock %}
+
+{% block content %}
+<div class="notice">
+    <strong>Retard des données :</strong> Google Search Console publie généralement les données avec 2 à 3 jours de décalage.
+    La sync par défaut couvre donc J-30 → J-3.
+</div>
+
+<section class="panel">
+    <h2>1. Configuration OAuth</h2>
+    {% if not isConfigured %}
+        <div class="flash flash-error">
+            Renseignez <code>GOOGLE_CLIENT_ID</code> et <code>GOOGLE_CLIENT_SECRET</code> dans <code>.env.local</code>,
+            puis redémarrez le serveur PHP.
+        </div>
+        <ol class="steps">
+            <li>Créer un projet sur <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a></li>
+            <li>Activer l’API <strong>Google Search Console API</strong></li>
+            <li>Créer des identifiants OAuth 2.0 (type application Web)</li>
+            <li>URI de redirection autorisée : <code>{{ redirectUri }}</code></li>
+            <li>Copier Client ID / Secret dans <code>.env.local</code></li>
+        </ol>
+    {% else %}
+        <p class="muted">OAuth configuré. URI de callback : <code>{{ redirectUri }}</code></p>
+        {% if connection %}
+            <p>
+                Compte connecté :
+                <strong>{{ connection.googleAccountEmail ?? 'compte Google' }}</strong>
+                <span class="badge">OK</span>
+            </p>
+            <p>
+                <a class="btn-secondary" href="{{ path('app_gsc_oauth_connect') }}">Reconnecter Google</a>
+            </p>
+        {% else %}
+            <p>
+                <a class="btn-primary" href="{{ path('app_gsc_oauth_connect') }}">Connecter Google Search Console</a>
+            </p>
+        {% endif %}
+    {% endif %}
+</section>
+
+{% if connection %}
+<section class="panel">
+    <div class="panel-header">
+        <h2>2. Propriétés GSC</h2>
+        <form method="post" action="{{ path('app_gsc_properties_refresh') }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('gsc_refresh_properties') }}">
+            <button type="submit" class="btn-secondary">Actualiser la liste</button>
+        </form>
+    </div>
+
+    {% if properties is empty %}
+        <p class="muted">Aucune propriété trouvée pour ce compte.</p>
+    {% else %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Site</th>
+                    <th>Permission</th>
+                    <th>Statut</th>
+                    <th>Dernière sync</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for property in properties %}
+                    <tr>
+                        <td><code>{{ property.siteUrl }}</code></td>
+                        <td>{{ property.permissionLevel ?? '—' }}</td>
+                        <td>
+                            {% if property.active %}
+                                <span class="badge badge-success">Active</span>
+                            {% else %}
+                                <span class="badge">Inactive</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ property.lastSyncedAt ? property.lastSyncedAt|date('d/m/Y H:i') : '—' }}</td>
+                        <td>
+                            {% if not property.active %}
+                                <form method="post" action="{{ path('app_gsc_property_activate', {id: property.id}) }}">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('gsc_activate_' ~ property.id) }}">
+                                    <button type="submit" class="btn-link-action">Activer</button>
+                                </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+</section>
+{% endif %}
+
+{% if activeProperty %}
+<section class="panel">
+    <h2>3. Synchronisation</h2>
+    <p class="muted">
+        Propriété active : <code>{{ activeProperty.siteUrl }}</code>
+        — {{ metricCount }} lignes stockées.
+    </p>
+    <form method="post" action="{{ path('app_gsc_sync') }}" class="sync-form">
+        <input type="hidden" name="_token" value="{{ csrf_token('gsc_sync') }}">
+        <div class="form-row">
+            <label>
+                Début
+                <input type="date" name="start" value="{{ 'now'|date_modify('-58 days')|date('Y-m-d') }}">
+            </label>
+            <label>
+                Fin
+                <input type="date" name="end" value="{{ 'now'|date_modify('-3 days')|date('Y-m-d') }}">
+            </label>
+        </div>
+        <div class="form-actions">
+            <button type="submit" data-turbo-submits-with="Synchronisation en cours…" class="btn-primary">Synchroniser maintenant</button>
+            <a class="btn-secondary" href="{{ path('app_gsc_pages') }}">Voir les pages</a>
+        </div>
+    </form>
+</section>
+
+<section class="panel">
+    <h2>Dernières syncs</h2>
+    {% if syncRuns is empty %}
+        <p class="muted">Aucune synchronisation pour le moment.</p>
+    {% else %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Période</th>
+                    <th>Statut</th>
+                    <th>Lignes</th>
+                    <th>Erreur</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for run in syncRuns %}
+                    <tr>
+                        <td>{{ run.createdAt|date('d/m/Y H:i') }}</td>
+                        <td>{{ run.startDate|date('Y-m-d') }} → {{ run.endDate|date('Y-m-d') }}</td>
+                        <td><span class="badge badge-{{ run.status }}">{{ run.status }}</span></td>
+                        <td>{{ run.rowsImported }}</td>
+                        <td class="error-cell">{{ run.errorMessage ? run.errorMessage|slice(0, 120) : '—' }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,180 @@
+<script>
+(() => {
+    const root = document.currentScript.closest('.ai-panel');
+    const form = root.querySelector('[data-ai-start]');
+    if (!form) return;
+    const panel = root.querySelector('[data-ai-progress]');
+    const previous = root.querySelector('[data-ai-previous]');
+    const title = panel.querySelector('h3');
+    const stage = panel.querySelector('[data-stage]');
+    const note = panel.querySelector('[data-note]');
+    const count = panel.querySelector('[data-count]');
+    const list = panel.querySelector('ol');
+    const retry = panel.querySelector('[data-retry]');
+    const history = panel.querySelector('[data-history]');
+    const submit = form.querySelector('button[type=submit]');
+    let busy = false;
+    let reportId;
+    class PermanentError extends Error {}
+
+    async function post(url, body) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 200000);
+        try {
+            const response = await fetch(url, {
+                method: 'POST', body, signal: controller.signal,
+                headers: {'X-Requested-With': 'XMLHttpRequest'}
+            });
+            if (response.redirected || (response.status >= 400 && response.status < 500 && response.status !== 408)) {
+                throw new PermanentError('Accès impossible. Actualisez la page et vérifiez votre connexion au compte.');
+            }
+            if (!response.ok) throw new TypeError('Serveur indisponible');
+            const result = await response.json();
+            if (!result || !(result.id || result.done || result.pending || Array.isArray(result.completed))) {
+                throw new TypeError('Réponse incomplète');
+            }
+            return result;
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    async function waitBeforeRetry(attempt) {
+        const seconds = attempt * 10;
+        note.textContent = 'Serveur temporairement indisponible. Nouvelle tentative dans ' + seconds + ' s (' + attempt + '/3).';
+        await new Promise(resolve => setTimeout(resolve, seconds * 1000));
+        note.textContent = 'Vérification du dernier résultat enregistré…';
+    }
+
+    function showPages({completed, total, analyzed, batchSize}) {
+        const failed = completed.filter(page => !page.ok).length;
+        count.textContent = completed.length + ' / ' + total + ' URL traitées · '
+            + (completed.length - failed) + ' lues · ' + failed + ' en erreur · '
+            + analyzed + ' analysées par Gemini';
+        list.replaceChildren(...completed.map(page => {
+            const row = document.createElement('li');
+            const label = document.createElement('span');
+            label.title = page.url;
+            label.textContent = (page.ok ? 'Lue — ' : 'Lecture impossible — ') + page.url;
+            row.append(label);
+            return row;
+        }));
+        list.scrollTop = list.scrollHeight;
+        if (completed.length < total) {
+            stage.textContent = 'Étape 2 sur 4 · Lecture des pages sélectionnées.';
+        } else if (analyzed < total) {
+            const current = Math.floor(analyzed / batchSize) + 1;
+            stage.textContent = 'Étape 3 sur 4 · Gemini analyse le lot ' + current + ' sur ' + Math.ceil(total / batchSize) + '.';
+        } else {
+            stage.textContent = 'Étape 4 sur 4 · Gemini rédige le rapport global.';
+        }
+    }
+
+    async function run(id) {
+        if (busy) return;
+        busy = submit.disabled = previous.hidden = retry.hidden = history.hidden = true;
+        panel.hidden = false;
+        root.classList.add('ai-running');
+        title.textContent = 'Analyse en cours';
+        note.textContent = 'Gardez cette page ouverte jusqu’à l’affichage du rapport.';
+        title.focus();
+        reportId = id;
+        try {
+            if (!id) {
+                list.replaceChildren();
+                count.textContent = '';
+                stage.textContent = 'Étape 1 sur 4 · Comparaison des données et sélection des URL.';
+                const data = new FormData(form);
+                const token = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+                    byte => byte.toString(16).padStart(2, '0')).join('');
+                data.set('_start', token);
+                let start;
+                for (let attempt = 0; attempt <= 3; attempt++) {
+                    if (attempt) {
+                        await waitBeforeRetry(attempt);
+                        if (!panel.isConnected) return;
+                        // Ne jamais recréer un rapport si la première réponse a été perdue.
+                        data.set('check', '1');
+                    }
+                    try {
+                        start = await post(form.action, data);
+                        if (!start.pending) break;
+                    } catch (error) {
+                        if (error instanceof PermanentError || attempt === 3) throw error;
+                    }
+                }
+                if (!start?.id) throw new PermanentError('Création non confirmée. Vérifiez l’historique avant de relancer.');
+                if (!panel.isConnected) return;
+                if (start.done) return window.location.assign(start.url);
+                reportId = start.id;
+                window.history.replaceState(window.history.state, '', start.url);
+                stage.textContent = 'Étape 2 sur 4 · Lecture des premières pages.';
+            } else {
+                const saved = previous.querySelector('[data-saved-pages]');
+                if (!list.children.length && saved) {
+                    list.replaceChildren(...saved.querySelector('ol').cloneNode(true).children);
+                    count.textContent = saved.querySelector('h3').textContent;
+                }
+                stage.textContent = 'Reprise à partir du dernier lot enregistré…';
+            }
+            let check = Boolean(id);
+            let failures = 0;
+            let checkpoint = '';
+            while (panel.isConnected) {
+                let result;
+                try {
+                    result = await post(panel.dataset.step, new URLSearchParams({
+                        id: reportId, _token: panel.dataset.token, check: check ? '1' : '0'
+                    }));
+                } catch (error) {
+                    if (error instanceof PermanentError || failures >= 3) throw error;
+                    await waitBeforeRetry(++failures);
+                    check = true;
+                    continue;
+                }
+                if (!panel.isConnected) return;
+                if (result.done) return window.location.replace(result.url);
+                showPages(result);
+                const current = result.completed.length + '/' + result.analyzed;
+                if ((!check && !result.retry) || (checkpoint && checkpoint !== current)) failures = 0;
+                checkpoint = current;
+                check = false;
+                if (result.retry) {
+                    if (failures >= 3) throw new TypeError('Tentatives épuisées');
+                    await waitBeforeRetry(++failures);
+                    check = true;
+                    continue;
+                }
+                note.textContent = 'Gardez cette page ouverte jusqu’à l’affichage du rapport.';
+                if (result.error) {
+                    title.textContent = 'Analyse interrompue';
+                    note.textContent = result.error + ' Les lots terminés sont enregistrés. Reprenez pour réessayer cette étape.';
+                    break;
+                }
+            }
+        } catch (error) {
+            title.textContent = 'Analyse interrompue';
+            note.textContent = error instanceof PermanentError ? error.message : (reportId
+                ? 'La connexion reste indisponible. Les lots enregistrés seront conservés à la reprise.'
+                : 'Démarrage non confirmé. Vérifiez l’historique avant de relancer.');
+        } finally {
+            root.classList.remove('ai-running');
+            retry.hidden = !reportId;
+            history.hidden = busy = submit.disabled = false;
+        }
+    }
+
+    document.addEventListener('turbo:before-cache', () => {
+        root.classList.remove('ai-running');
+        panel.hidden = true;
+        previous.hidden = submit.disabled = false;
+    }, {once: true});
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        return run();
+    });
+    retry.onclick = () => run(reportId);
+    history.onclick = () => window.location.reload();
+    root.querySelector('[data-ai-resume]')?.addEventListener('click', event => run(event.currentTarget.dataset.aiResume));
+})();
+</script>

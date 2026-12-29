@@ -1,0 +1,385 @@
+{% extends 'layouts/admin.html.twig' %}
+
+{% block title %}{{ is_suivi ? 'Optimisations du groupe suivi' : 'Optimisations SEO' }} — InfoCancer GSC{% endblock %}
+{% block page_title %}{{ is_suivi ? 'Optimisations du groupe suivi' : 'Optimisations & freins' }}{% endblock %}
+
+{% block content %}
+<div class="notice">
+    {% if is_suivi %}
+        Optimisations <strong>uniquement</strong> sur les <strong>{{ group.itemCount }} pages suivies</strong>
+        — distinct des <a href="{{ path('app_optimizations_index') }}">optimisations de tout le site</a>.
+        <a href="{{ path('app_suivi_index') }}">Gérer les pages</a>
+        · <a href="{{ path('app_suivi_report') }}">Rapport du groupe</a>.
+    {% else %}
+        Suivi des leviers SEO (FAQ, Title/Meta, maillage…), couverture structurelle,
+        freins récurrents et corrélation des actions réalisées vs gains GSC.
+        Pour le groupe suivi :
+        <a href="{{ path('app_suivi_optimizations') }}">optimisations des pages suivies</a>.
+    {% endif %}
+</div>
+
+<section class="kpi-grid">
+    <article class="kpi">
+        <span class="kpi-label">Pages auditées</span>
+        <strong>{{ insights.coverage.total }}</strong>
+        <span class="muted">{{ insights.coverage.errors }} erreur(s) scan</span>
+    </article>
+    <article class="kpi">
+        <span class="kpi-label">Couverture FAQ</span>
+        <strong>{{ insights.coverage.total ? ((insights.coverage.faq / insights.coverage.total) * 100)|number_format(0) : 0 }}%</strong>
+        <span class="muted">{{ insights.coverage.faq }} / {{ insights.coverage.total }}</span>
+    </article>
+    <article class="kpi">
+        <span class="kpi-label">Title OK</span>
+        <strong>{{ insights.coverage.total ? ((insights.coverage.title / insights.coverage.total) * 100)|number_format(0) : 0 }}%</strong>
+        <span class="muted">{{ insights.coverage.title }} / {{ insights.coverage.total }}</span>
+    </article>
+    <article class="kpi">
+        <span class="kpi-label">Maillage ≥ 3</span>
+        <strong>{{ insights.coverage.total ? ((insights.coverage.maillage / insights.coverage.total) * 100)|number_format(0) : 0 }}%</strong>
+        <span class="muted">{{ insights.coverage.maillage }} / {{ insights.coverage.total }}</span>
+    </article>
+</section>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Audit structurel (léger)</h2>
+        <form method="post" action="{{ path('app_optimizations_audit') }}" class="inline-form">
+            <input type="hidden" name="_token" value="{{ csrf_token('opt_audit') }}">
+            <input type="hidden" name="return_to" value="{{ return_to }}">
+            <input type="hidden" name="days" value="{{ filters.days }}">
+            <button type="submit" class="btn-secondary">
+                {{ is_suivi ? 'Scanner les pages du groupe' : 'Scanner top opportunités / winners / losers' }}
+            </button>
+        </form>
+    </div>
+    <p class="muted">
+        {% if is_suivi %}
+            Fetch HTML des URLs du groupe suivi : détection FAQ schema, title, meta, liens internes.
+        {% else %}
+            Fetch HTML des URLs prioritaires (pas un crawl CMS complet) : détection FAQ schema, title, meta, liens internes.
+        {% endif %}
+        Propriété : <code>{{ property.siteUrl }}</code>
+    </p>
+</section>
+
+<div class="two-cols">
+    <section class="panel">
+        <h2>Freins récurrents</h2>
+        {% if insights.freins is empty %}
+            <p class="muted">Aucun frein détecté — lancez un audit pour peupler les signaux.</p>
+        {% else %}
+            <ul class="stat-list">
+                {% for frein in insights.freins %}
+                    <li><strong>{{ frein.count }}</strong> — {{ frein.label }}</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+
+        <h3>Actions par levier</h3>
+        {% if insights.actions_by_type is empty %}
+            <p class="muted">Aucune action enregistrée.</p>
+        {% else %}
+            <ul class="stat-list">
+                {% for row in insights.actions_by_type %}
+                    <li><strong>{{ row.count }}</strong> — {{ row.label }}</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    </section>
+
+    <section class="panel">
+        <h2>Opportunités par section</h2>
+        {% if insights.by_section is empty %}
+            <p class="muted">Pas d’opportunité sur la fenêtre {{ filters.days }} j.</p>
+        {% else %}
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Section</th>
+                        <th class="num">Opp.</th>
+                        <th class="num">Score impact</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in insights.by_section %}
+                        <tr>
+                            <td>
+                                {% if is_suivi %}
+                                    {{ row.section }}
+                                {% else %}
+                                    <a href="{{ path('app_gsc_report', {days: filters.days, site_section: row.section}) }}">{{ row.section }}</a>
+                                {% endif %}
+                            </td>
+                            <td class="num">{{ row.opportunities }}</td>
+                            <td class="num">{{ row.score|number_format(0, ',', ' ') }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    </section>
+</div>
+
+<section class="panel">
+    <h2>Opportunités sans levier couvert</h2>
+    <p class="muted">Pages à fort impact sans action FAQ / Title-Meta / maillage (ou signal faible).</p>
+    {% if insights.uncovered_opportunities is empty %}
+        <p class="muted">Rien à signaler — ou audits/actions encore absents.</p>
+    {% else %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th class="num">Score</th>
+                    <th>URL</th>
+                    <th>Leviers manquants</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in insights.uncovered_opportunities %}
+                    <tr>
+                        <td class="num">{{ row.score|number_format(0, ',', ' ') }}</td>
+                        <td class="url-cell"><a href="{{ row.url }}" target="_blank" rel="noopener">{{ row.url }}</a></td>
+                        <td>{{ row.missing_levers|join(', ') }}</td>
+                        <td>
+                            <a class="btn-link-action" href="{{ path(index_route, {url: row.url}) }}#nouvelle-action">+ action</a>
+                            {% if not is_suivi %}
+                                <a class="btn-link-action" href="{{ path('app_suivi_index', {url: row.url}) }}#ajouter">→ suivi</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+</section>
+
+<section class="panel {{ prefillUrl ? 'panel-highlight' : '' }}" id="nouvelle-action">
+    <h2>Nouvelle action</h2>
+    {% if prefillUrl %}
+        <p class="flash flash-success">URL préremplie depuis « + action ». Choisissez le type (FAQ, Title…), puis cliquez <strong>Enregistrer</strong>.</p>
+    {% else %}
+        <p class="muted">Le bouton « + action » remplit l’URL ci-dessous. L’action n’est créée qu’après <strong>Enregistrer</strong>.</p>
+    {% endif %}
+    <form method="post" action="{{ path('app_optimizations_new') }}" class="filters-form opt-form">
+        <input type="hidden" name="_token" value="{{ csrf_token('opt_action_create') }}">
+        <input type="hidden" name="return_to" value="{{ return_to }}">
+        <label class="grow">
+            URL page
+            <input type="url" name="page_url" required value="{{ prefillUrl }}" placeholder="https://www.arcagy.org/infocancer/...">
+        </label>
+        <label>
+            Type
+            <select name="type">
+                {% for key, label in types %}
+                    <option value="{{ key }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>
+            Statut
+            <select name="status">
+                {% for key, label in statuses %}
+                    <option value="{{ key }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>
+            Date action
+            <input type="date" name="action_date" value="{{ 'now'|date('Y-m-d') }}">
+        </label>
+        <label class="grow">
+            Notes
+            <input type="text" name="notes" placeholder="Ex. ajout FAQ schema + 3 liens internes">
+        </label>
+        <button type="submit" class="btn-primary">Enregistrer</button>
+    </form>
+</section>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Journal des actions</h2>
+    </div>
+    <form method="get" action="{{ path(index_route) }}" class="filters-form">
+        <label>
+            Type
+            <select name="type">
+                <option value="">Tous</option>
+                {% for key, label in types %}
+                    <option value="{{ key }}" {{ filters.type == key ? 'selected' : '' }}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>
+            Statut
+            <select name="status">
+                <option value="">Tous</option>
+                {% for key, label in statuses %}
+                    <option value="{{ key }}" {{ filters.status == key ? 'selected' : '' }}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>
+            Section
+            <select name="section">
+                <option value="">Toutes</option>
+                {% for s in sections %}
+                    <option value="{{ s }}" {{ filters.section == s ? 'selected' : '' }}>{{ s }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>
+            Fenêtre corr. (j)
+            <select name="days">
+                {% for d in [14, 28, 56] %}
+                    <option value="{{ d }}" {{ filters.days == d ? 'selected' : '' }}>{{ d }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="grow">
+            Préfixe URL
+            <input type="text" name="url_prefix" value="{{ filters.url_prefix }}">
+        </label>
+        <button type="submit" class="btn-secondary">Filtrer</button>
+    </form>
+
+    {% if actions is empty %}
+        <p class="muted">Aucune action pour ces filtres.</p>
+    {% else %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>Statut</th>
+                    <th>Section</th>
+                    <th>URL</th>
+                    <th>Notes</th>
+                    <th>Score</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for action in actions %}
+                    <tr>
+                        <td>{{ action.actionDate|date('d/m/Y') }}</td>
+                        <td><span class="badge">{{ action.typeLabel }}</span></td>
+                        <td>
+                            <form method="post" action="{{ path('app_optimizations_update', {id: action.id}) }}" class="inline-form">
+                                <input type="hidden" name="_token" value="{{ csrf_token('opt_action_update_' ~ action.id) }}">
+                                <input type="hidden" name="return_to" value="{{ return_to }}">
+                                <input type="hidden" name="notes" value="{{ action.notes }}">
+                                <select name="status" onchange="this.form.submit()">
+                                    {% for key, label in statuses %}
+                                        <option value="{{ key }}" {{ action.status == key ? 'selected' : '' }}>{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </form>
+                        </td>
+                        <td>{{ action.section ?? '—' }}</td>
+                        <td class="url-cell"><a href="{{ action.pageUrl }}" target="_blank" rel="noopener">{{ action.pageUrl }}</a></td>
+                        <td>{{ action.notes ?? '—' }}</td>
+                        <td class="num">{{ action.impactScore is not null ? action.impactScore|number_format(0, ',', ' ') : '—' }}</td>
+                        <td>
+                            <form method="post" action="{{ path('app_optimizations_delete', {id: action.id}) }}" class="inline-form" onsubmit="return confirm('Supprimer cette action ?');">
+                                <input type="hidden" name="_token" value="{{ csrf_token('opt_action_delete_' ~ action.id) }}">
+                                <input type="hidden" name="return_to" value="{{ return_to }}">
+                                <button type="submit" class="btn-link-action">Supprimer</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+</section>
+
+<section class="panel">
+    <h2>Corrélation actions ↔ gains GSC</h2>
+    <p class="muted">
+        Pour chaque action <strong>réalisée</strong> : métriques sur {{ filters.days }} j avant la date
+        vs {{ filters.days }} j après (démarrage post-action à J+3 pour le retard GSC).
+        {% if is_suivi %}Limité aux pages du groupe.{% endif %}
+    </p>
+    {% if correlations is empty %}
+        <p class="muted">Passez des actions en statut « Réalisée » pour mesurer l’effet.</p>
+    {% else %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Action</th>
+                    <th>URL</th>
+                    <th class="num">Δ Clics</th>
+                    <th class="num">Δ Impr.</th>
+                    <th class="num">Δ CTR</th>
+                    <th class="num">Δ Pos.</th>
+                    <th>Données</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in correlations %}
+                    <tr>
+                        <td>
+                            {{ row.action.actionDate|date('d/m/Y') }}
+                            <br><span class="badge">{{ row.action.typeLabel }}</span>
+                        </td>
+                        <td class="url-cell"><a href="{{ row.action.pageUrl }}" target="_blank" rel="noopener">{{ row.action.pageUrl }}</a></td>
+                        <td class="num {{ row.delta_clicks >= 0 ? 'delta-up' : 'delta-down' }}">
+                            {{ row.delta_clicks >= 0 ? '+' : '' }}{{ row.delta_clicks|number_format(0, ',', ' ') }}
+                        </td>
+                        <td class="num {{ row.delta_impressions >= 0 ? 'delta-up' : 'delta-down' }}">
+                            {{ row.delta_impressions >= 0 ? '+' : '' }}{{ row.delta_impressions|number_format(0, ',', ' ') }}
+                        </td>
+                        <td class="num {{ row.delta_ctr >= 0 ? 'delta-up' : 'delta-down' }}">
+                            {{ row.delta_ctr >= 0 ? '+' : '' }}{{ (row.delta_ctr * 100)|number_format(2, ',', ' ') }} pts
+                        </td>
+                        <td class="num {{ row.delta_position <= 0 ? 'delta-up' : 'delta-down' }}">
+                            {{ row.delta_position|number_format(1, ',', ' ') }}
+                        </td>
+                        <td>
+                            {% if row.sufficient_data %}
+                                <span class="badge badge-success">OK</span>
+                            {% else %}
+                                <span class="badge badge-pending">faible</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+</section>
+
+{% if signals %}
+<section class="panel">
+    <h2>Derniers scans</h2>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>URL</th>
+                <th>FAQ</th>
+                <th>Title</th>
+                <th>Meta</th>
+                <th class="num">Liens int.</th>
+                <th>Freins</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for signal in signals %}
+                <tr>
+                    <td>{{ signal.scannedAt|date('d/m/Y H:i') }}</td>
+                    <td class="url-cell"><a href="{{ signal.pageUrl }}" target="_blank" rel="noopener">{{ signal.pageUrl }}</a></td>
+                    <td>{{ signal.hasFaqSchema ? 'oui' : 'non' }}</td>
+                    <td>{{ signal.hasTitle ? 'oui' : 'non' }}</td>
+                    <td>{{ signal.hasMetaDescription ? 'oui' : 'non' }}</td>
+                    <td class="num">{{ signal.internalLinkCount }}</td>
+                    <td>{{ signal.freins()|join(', ') ?: '—' }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% endif %}
+{% endblock %}

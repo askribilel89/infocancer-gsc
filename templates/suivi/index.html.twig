@@ -1,0 +1,72 @@
+{% extends 'layouts/admin.html.twig' %}
+
+{% block title %}Pages suivies — InfoCancer GSC{% endblock %}
+{% block page_title %}Pages suivies{% endblock %}
+
+{% block content %}
+<div class="notice">
+    Un seul groupe de pages à suivre. Ajoutez ou retirez des URLs, puis ouvrez le
+    <a href="{{ path('app_suivi_report') }}">rapport</a>
+    ou l’<a href="{{ path('app_suivi_ai') }}">analyse IA</a>
+    (séparés du site entier).
+</div>
+
+<section class="panel {{ prefillUrl ? 'panel-highlight' : '' }}" id="ajouter">
+    <div class="panel-header">
+        <h2>Ajouter des pages</h2>
+        <div class="form-actions">
+            <a class="btn-primary" href="{{ path('app_suivi_report') }}">Rapport ({{ group.itemCount }})</a>
+            <a class="btn-secondary" href="{{ path('app_suivi_ai') }}">Analyse IA</a>
+        </div>
+    </div>
+    {% if prefillUrl %}
+        <p class="flash flash-success">URL proposée. Cliquez <strong>Ajouter</strong> pour l’inclure au suivi.</p>
+    {% endif %}
+    <form method="post" action="{{ path('app_suivi_add') }}">
+        <input type="hidden" name="_token" value="{{ csrf_token('suivi_add') }}">
+        <label class="grow">
+            Une URL
+            <input type="url" name="url" value="{{ prefillUrl }}" placeholder="https://www.arcagy.org/infocancer/...">
+        </label>
+        <label class="grow" style="display:block;margin-top:0.75rem">
+            Ou plusieurs (une par ligne)
+            <textarea name="urls" rows="5" style="width:100%;font:inherit;padding:0.6rem;border:1px solid var(--line);border-radius:8px" placeholder="https://...&#10;https://..."></textarea>
+        </label>
+        <div class="form-actions" style="margin-top:1rem">
+            <button type="submit" class="btn-primary">Ajouter</button>
+        </div>
+    </form>
+</section>
+
+<section class="panel">
+    <h2>Pages du groupe ({{ group.itemCount }})</h2>
+    <p class="muted">Propriété : <code>{{ property.siteUrl }}</code></p>
+    {% if group.items is empty %}
+        <p class="muted">Aucune page. Ajoutez des URLs ci-dessus.</p>
+    {% else %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>URL</th>
+                    <th>Ajoutée</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in group.items %}
+                    <tr>
+                        <td class="url-cell"><a href="{{ item.pageUrl }}" target="_blank" rel="noopener">{{ item.pageUrl }}</a></td>
+                        <td>{{ item.createdAt|date('d/m/Y') }}</td>
+                        <td>
+                            <form method="post" action="{{ path('app_suivi_item_delete', {itemId: item.id}) }}" class="inline-form" onsubmit="return confirm('Retirer cette page du suivi ?');">
+                                <input type="hidden" name="_token" value="{{ csrf_token('suivi_item_delete_' ~ item.id) }}">
+                                <button type="submit" class="btn-link-action">Retirer</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+</section>
+{% endblock %}

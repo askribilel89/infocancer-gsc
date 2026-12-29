@@ -1,0 +1,34 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Connexion — InfoCancer GSC{% endblock %}
+{% block body_class %}layout-login{% endblock %}
+
+{% block body %}
+<div class="login-page">
+    <div class="login-card">
+        <div class="brand brand-centered">
+            <span class="brand-mark">IC</span>
+            <div>
+                <strong>InfoCancer GSC</strong>
+                <small>Reporting SEO automatisé</small>
+            </div>
+        </div>
+
+        {% if error %}
+            <div class="flash flash-error">{{ error.messageKey|trans(error.messageData, 'security') }}</div>
+        {% endif %}
+
+        <form method="post" class="login-form">
+            <label for="username">Email</label>
+            <input type="email" id="username" name="_username" value="{{ last_username }}" required autofocus autocomplete="username">
+
+            <label for="password">Mot de passe</label>
+            <input type="password" id="password" name="_password" required autocomplete="current-password">
+
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+
+            <button type="submit" class="btn-primary">Se connecter</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

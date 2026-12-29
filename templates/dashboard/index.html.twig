@@ -1,0 +1,19 @@
+{% extends 'layouts/admin.html.twig' %}
+
+{% block title %}Tableau de bord — InfoCancer GSC{% endblock %}
+{% block page_title %}Tableau de bord{% endblock %}
+
+{% block content %}
+<section class="panel">
+    <h2>InfoCancer GSC</h2>
+    <p>
+        Reporting SEO automatisé : Google Search Console → comparaison déterministe → agent IA.
+    </p>
+    <div class="form-actions">
+        <a class="btn-primary" href="{{ path('app_gsc_report') }}">Rapport comparatif</a>
+        <a class="btn-secondary" href="{{ path('app_suivi_index') }}">Pages suivies</a>
+        <a class="btn-secondary" href="{{ path('app_gsc_index') }}">Configurer GSC</a>
+        <a class="btn-secondary" href="{{ path('app_gsc_pages') }}">Voir les pages</a>
+    </div>
+</section>
+{% endblock %}

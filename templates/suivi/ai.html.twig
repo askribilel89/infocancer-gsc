@@ -1,0 +1,69 @@
+{% extends 'layouts/admin.html.twig' %}
+
+{% block title %}Analyse IA du groupe — InfoCancer GSC{% endblock %}
+{% block page_title %}Analyse IA (pages suivies){% endblock %}
+
+{% block content %}
+<div class="notice">
+    Analyse IA limitée aux <strong>{{ group.itemCount }} pages suivies</strong>
+    (historique séparé de l’<a href="{{ path('app_gsc_ai') }}">analyse tout le site</a>).
+    Chiffres du
+    <a href="{{ path('app_suivi_report', filters) }}">rapport du groupe</a> (PHP).
+</div>
+
+<section class="panel ai-panel" id="analyse-ia">
+    <div class="panel-header">
+        <h2>Générer une analyse du groupe</h2>
+        {% if aiConfigured %}
+            <form method="post" action="{{ path('app_suivi_ai_generate') }}" class="inline-form" data-ai-start data-turbo="false">
+                <input type="hidden" name="_token" value="{{ csrf_token('suivi_ai_generate') }}">
+                <input type="hidden" name="days" value="{{ filters.days }}">
+                <input type="hidden" name="device" value="{{ filters.device }}">
+                <button type="submit" class="btn-primary">Générer l’analyse IA</button>
+            </form>
+        {% endif %}
+    </div>
+
+    <form method="get" class="filters-form">
+        <label>
+            Nb jours
+            <select name="days">
+                {% for d in [7, 14, 28, 56, 90] %}
+                    <option value="{{ d }}" {{ filters.days == d ? 'selected' : '' }}>{{ d }} jours</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>
+            Device
+            <select name="device">
+                <option value="ALL" {{ filters.device == 'ALL' ? 'selected' : '' }}>Tous</option>
+                <option value="DESKTOP" {{ filters.device == 'DESKTOP' ? 'selected' : '' }}>Desktop</option>
+                <option value="MOBILE" {{ filters.device == 'MOBILE' ? 'selected' : '' }}>Mobile</option>
+                <option value="TABLET" {{ filters.device == 'TABLET' ? 'selected' : '' }}>Tablet</option>
+            </select>
+        </label>
+        <button type="submit" class="btn-secondary">Appliquer</button>
+        <a class="btn-secondary" href="{{ path('app_suivi_report', filters) }}">Voir le rapport PHP</a>
+        <a class="btn-secondary" href="{{ path('app_suivi_index') }}">Gérer le groupe</a>
+    </form>
+
+    {% if not aiConfigured %}
+        <p class="muted">
+            Configurez <code>GEMINI_API_KEY</code> dans <code>.env.local</code> pour activer l’agent IA.
+        </p>
+    {% else %}
+        <p class="muted">
+            Propriété : <code>{{ property.siteUrl }}</code> · {{ group.itemCount }} URL(s).
+            Seules les URL sélectionnées dans le rapport sont lues pour la synthèse.
+        </p>
+    {% endif %}
+
+    {% include 'ai/_result.html.twig' with {
+        selectedAi: selectedAi,
+        aiHistory: aiHistory,
+        filters: filters,
+        history_route: 'app_suivi_ai',
+        ai_scope_label: ai_scope_label
+    } %}
+</section>
+{% endblock %}

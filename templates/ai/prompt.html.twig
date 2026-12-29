@@ -1,0 +1,46 @@
+{% extends 'layouts/admin.html.twig' %}
+
+{% block title %}Prompt IA — InfoCancer GSC{% endblock %}
+{% block page_title %}Prompt IA{% endblock %}
+
+{% block content %}
+<div class="notice">
+    Ce prompt définit le rapport final pour le site et les pages suivies.
+    L’application analyse les pages par groupes de trois, puis ajoute les fiches et les indicateurs GSC à la synthèse.
+    Les consignes techniques sont ajoutées automatiquement. Saisissez vos instructions en texte brut.
+</div>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Instruction système</h2>
+        <p class="muted" style="margin:0">
+            Dernière modification :
+            {{ prompt.updatedAt|date('d/m/Y H:i') }}
+            {% if is_default %} · version par défaut{% endif %}
+        </p>
+    </div>
+
+    <form method="post" action="{{ path('app_ai_prompt') }}">
+        <input type="hidden" name="_token" value="{{ csrf_token('ai_prompt_save') }}">
+        <input type="hidden" name="_action" value="save">
+        <label class="grow" style="display:block">
+            Prompt
+            <textarea
+                name="content"
+                rows="28"
+                required
+                style="width:100%;font:inherit;font-family:ui-monospace,Consolas,monospace;font-size:0.85rem;line-height:1.45;padding:0.75rem;border:1px solid var(--line);border-radius:8px;margin-top:0.4rem"
+            >{{ promptText }}</textarea>
+        </label>
+        <div class="form-actions" style="margin-top:1rem">
+            <button type="submit" class="btn-primary">Enregistrer</button>
+        </div>
+    </form>
+
+    <form method="post" action="{{ path('app_ai_prompt') }}" style="margin-top:0.75rem" onsubmit="return confirm('Réinitialiser le prompt avec la version par défaut ?');">
+        <input type="hidden" name="_token" value="{{ csrf_token('ai_prompt_reset') }}">
+        <input type="hidden" name="_action" value="reset">
+        <button type="submit" class="btn-secondary">Réinitialiser le défaut</button>
+    </form>
+</section>
+{% endblock %}

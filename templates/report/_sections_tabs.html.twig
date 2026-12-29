@@ -1,0 +1,178 @@
+{#
+  Onglets du rapport comparatif.
+  Variables attendues :
+    - report, filters
+    - csv_route : app_gsc_report_csv | app_suivi_report_csv
+    - action_mode : 'site' | 'suivi'
+#}
+{% macro comparison_table(rows, empty_message) %}
+    {% if rows is empty %}
+        <p class="muted">{{ empty_message }}</p>
+    {% else %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Page</th>
+                    <th class="num">Clics</th>
+                    <th class="num">Δ Clics</th>
+                    <th class="num">Impr.</th>
+                    <th class="num">Δ Impr.</th>
+                    <th class="num">CTR</th>
+                    <th class="num">Δ CTR</th>
+                    <th class="num">Pos.</th>
+                    <th class="num">Δ Pos.</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                    <tr>
+                        <td class="url-cell" title="{{ row.page }}">
+                            <a href="{{ row.page }}" target="_blank" rel="noopener">{{ row.page }}</a>
+                        </td>
+                        <td class="num">{{ row.clicksCurrent|number_format(0, ',', ' ') }}</td>
+                        <td class="num {{ row.deltaClicks() >= 0 ? 'delta-up' : 'delta-down' }}">
+                            {{ row.deltaClicks() >= 0 ? '+' : '' }}{{ row.deltaClicks()|number_format(0, ',', ' ') }}
+                        </td>
+                        <td class="num">{{ row.impressionsCurrent|number_format(0, ',', ' ') }}</td>
+                        <td class="num {{ row.deltaImpressions() >= 0 ? 'delta-up' : 'delta-down' }}">
+                            {{ row.deltaImpressions() >= 0 ? '+' : '' }}{{ row.deltaImpressions()|number_format(0, ',', ' ') }}
+                        </td>
+                        <td class="num">{{ (row.ctrCurrent * 100)|number_format(2, ',', ' ') }}&nbsp;%</td>
+                        <td class="num {{ row.deltaCtr() >= 0 ? 'delta-up' : 'delta-down' }}">
+                            {{ row.deltaCtr() >= 0 ? '+' : '' }}{{ (row.deltaCtr() * 100)|number_format(2, ',', ' ') }}
+                        </td>
+                        <td class="num">{{ row.positionCurrent|number_format(1, ',', ' ') }}</td>
+                        <td class="num {{ row.deltaPosition() <= 0 ? 'delta-up' : 'delta-down' }}">
+                            {{ row.deltaPosition()|number_format(1, ',', ' ') }}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+{% endmacro %}
+
+{% import _self as report_ui %}
+
+<section class="panel report-tabs-panel" data-controller="report-tabs" data-active-tab="impact">
+    <div class="report-tabs" role="tablist" aria-label="Sections du rapport">
+        <button type="button" class="report-tab is-active" role="tab" aria-selected="true"
+                data-report-tabs-target="btn" data-tab="impact" data-action="report-tabs#select">
+            Impact
+            <span class="tab-count">{{ report.impactRanked|length }}</span>
+        </button>
+        <button type="button" class="report-tab" role="tab" aria-selected="false"
+                data-report-tabs-target="btn" data-tab="winners" data-action="report-tabs#select">
+            Hausse
+            <span class="tab-count">{{ report.winners|length }}</span>
+        </button>
+        <button type="button" class="report-tab" role="tab" aria-selected="false"
+                data-report-tabs-target="btn" data-tab="losers" data-action="report-tabs#select">
+            Baisse
+            <span class="tab-count">{{ report.losers|length }}</span>
+        </button>
+        <button type="button" class="report-tab" role="tab" aria-selected="false"
+                data-report-tabs-target="btn" data-tab="opportunities" data-action="report-tabs#select">
+            Opportunités
+            <span class="tab-count">{{ report.opportunities|length }}</span>
+        </button>
+        <button type="button" class="report-tab" role="tab" aria-selected="false"
+                data-report-tabs-target="btn" data-tab="consolidate" data-action="report-tabs#select">
+            Consolider
+            <span class="tab-count">{{ report.toConsolidate|length }}</span>
+        </button>
+    </div>
+
+    <div class="report-tab-panels">
+        <div class="report-tab-panel is-active" role="tabpanel" data-report-tabs-target="panel" data-tab="impact">
+            <div class="panel-header">
+                <h2>Impact scoré (priorisation)</h2>
+                <a class="btn-secondary" href="{{ path(csv_route, filters|merge({csv_section: 'impact'})) }}">CSV</a>
+            </div>
+            <p class="muted">Score déterministe (impressions × gap CTR + momentum clics + bonus position). Pas d’IA.</p>
+            {% if report.impactRanked is empty %}
+                <p class="muted">Aucun score calculable sur cette sélection.</p>
+            {% else %}
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Score</th>
+                            <th>Page</th>
+                            <th class="num">Clics</th>
+                            <th class="num">Δ Clics</th>
+                            <th class="num">Impr.</th>
+                            <th class="num">CTR</th>
+                            <th class="num">Pos.</th>
+                            {% if action_mode != 'suivi' %}
+                                <th></th>
+                            {% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in report.impactRanked %}
+                            <tr>
+                                <td class="num"><strong>{{ item.score|number_format(0, ',', ' ') }}</strong></td>
+                                <td class="url-cell" title="{{ item.row.page }}">
+                                    <a href="{{ item.row.page }}" target="_blank" rel="noopener">{{ item.row.page }}</a>
+                                </td>
+                                <td class="num">{{ item.row.clicksCurrent|number_format(0, ',', ' ') }}</td>
+                                <td class="num {{ item.row.deltaClicks() >= 0 ? 'delta-up' : 'delta-down' }}">
+                                    {{ item.row.deltaClicks() >= 0 ? '+' : '' }}{{ item.row.deltaClicks()|number_format(0, ',', ' ') }}
+                                </td>
+                                <td class="num">{{ item.row.impressionsCurrent|number_format(0, ',', ' ') }}</td>
+                                <td class="num">{{ (item.row.ctrCurrent * 100)|number_format(2, ',', ' ') }}&nbsp;%</td>
+                                <td class="num">{{ item.row.positionCurrent|number_format(1, ',', ' ') }}</td>
+                                {% if action_mode != 'suivi' %}
+                                    <td>
+                                        <a class="btn-link-action" href="{{ path('app_suivi_index', {url: item.row.page}) }}#ajouter">→ suivi</a>
+                                    </td>
+                                {% endif %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% endif %}
+        </div>
+
+        <div class="report-tab-panel" role="tabpanel" data-report-tabs-target="panel" data-tab="winners" hidden>
+            <div class="panel-header">
+                <h2>Pages en hausse (winners)</h2>
+                <a class="btn-secondary" href="{{ path(csv_route, filters|merge({csv_section: 'winners'})) }}">CSV</a>
+            </div>
+            <p class="muted">Δ clics ≥ +5 vs période précédente.</p>
+            {{ report_ui.comparison_table(report.winners, 'Aucune page en hausse significative.') }}
+        </div>
+
+        <div class="report-tab-panel" role="tabpanel" data-report-tabs-target="panel" data-tab="losers" hidden>
+            <div class="panel-header">
+                <h2>Pages en baisse (losers)</h2>
+                <a class="btn-secondary" href="{{ path(csv_route, filters|merge({csv_section: 'losers'})) }}">CSV</a>
+            </div>
+            <p class="muted">Δ clics ≤ -5 vs période précédente.</p>
+            {{ report_ui.comparison_table(report.losers, 'Aucune page en baisse significative.') }}
+        </div>
+
+        <div class="report-tab-panel" role="tabpanel" data-report-tabs-target="panel" data-tab="opportunities" hidden>
+            <div class="panel-header">
+                <h2>Opportunités SEO</h2>
+                <a class="btn-secondary" href="{{ path(csv_route, filters|merge({csv_section: 'opportunities'})) }}">CSV</a>
+            </div>
+            <p class="muted">
+                Impressions ≥ 200 et (CTR &lt; 3&nbsp;% <strong>ou</strong> position entre 8 et 20).
+                Potentiel inexploité à traiter en priorité.
+            </p>
+            {{ report_ui.comparison_table(report.opportunities, 'Aucune opportunité détectée avec ces seuils.') }}
+        </div>
+
+        <div class="report-tab-panel" role="tabpanel" data-report-tabs-target="panel" data-tab="consolidate" hidden>
+            <div class="panel-header">
+                <h2>Pages à consolider</h2>
+                <a class="btn-secondary" href="{{ path(csv_route, filters|merge({csv_section: 'consolidate'})) }}">CSV</a>
+            </div>
+            <p class="muted">
+                Position ≤ 5, clics ≥ 20, tendance stable ou positive — à protéger (maillage, contenu, technique).
+            </p>
+            {{ report_ui.comparison_table(report.toConsolidate, 'Aucune page à consolider selon ces critères.') }}
+        </div>
+    </div>
+</section>
